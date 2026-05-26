@@ -1,0 +1,75 @@
+app:
+  name: "Heat Analytics MKD"
+  version: "1.0.0"
+  log_level: "INFO"
+  db_path: "data/heat_analytics.db"
+  raw_data_dir: "data/raw"
+  reports_dir: "reports"
+  log_dir: "logs"
+
+data_validation:
+  temp_min: 40.0
+  temp_max: 120.0
+  heat_min: 0.0
+  pressure_max: 16.0
+  missing_threshold: 0.15  # Допустимый процент пропусков
+
+preprocessing:
+  aggregation_level: "daily"  # 'hourly' или 'daily'
+  interpolation_method: "time"
+  max_gap_days: 3             # Максимальный разрыв в днях для интерполяции
+  lag_features: [1, 3]        # Лаги в днях (вчера, неделя назад)
+  target_col: "q"             # Важно: имя колонки должно быть в нижнем регистре, как в парсере
+  weather_col: "t_out"
+  
+  # Настройки для работы с длинными периодами (до 182 дней)
+  max_history_days: 365       # Максимальная глубина истории для анализа
+
+models:
+  regression:
+    enabled: ["OLS", "Ridge", "Huber"]
+    confidence_level: 0.95
+    alpha: 1.0                # Параметр регуляризации для Ridge/Lasso
+  
+  timeseries:
+    enabled: ["HoltWinters", "ARIMA"]
+    forecast_horizon: 7       # Прогноз на 7 дней вперед
+    seasonal_periods: 7       # Недельная сезонность для суточных данных
+  
+  anomaly:
+    methods: ["EWMA", "IsolationForest", "Grubbs"]
+    ewma_span: 7              # Окно сглаживания в днях
+    contamination: 0.05
+  
+  clustering:
+    enabled: ["KMeans", "DBSCAN"]
+    max_clusters: 5
+    min_samples: 3
+
+normatives:
+  # Нормативы потребления (Гкал/м² в сутки) для разных температур
+  # Значения примерные, должны быть адаптированы под регион (Хакасия)
+  consumption_limits_daily:
+    -10: 0.006
+    -5: 0.005
+    0: 0.004
+    5: 0.003
+    10: 0.002
+  
+  # Месячные лимиты (для пересчета если нужно)
+  consumption_limits:
+    -5: 0.18
+    0: 0.15
+    5: 0.12
+    10: 0.09
+    
+  critical_deviation_percent: 25.0
+
+ui:
+  theme: "light"
+  sidebar_collapsed: false
+  rows_per_page: 50
+
+building_meta:
+  # Дефолтная площадь если не указана в файле (можно переопределить в UI)
+  default_area: 2500.0 
